@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Family Bingo Game</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #d9f3ff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      color: #d62828;
+      margin-bottom: 20px;
+    }
+    .game-container {
+      display: flex;
+      gap: 30px;
+    }
+    .left-panel {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .tube {
+      width: 80px;
+      height: 300px;
+      background: #e0e0e0;
+      border-radius: 40px;
+      padding: 10px;
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.2);
+      display: flex;
+      flex-direction: column-reverse;
+      align-items: center;
+      justify-content: start;
+    }
+    .ball {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: #fff;
+      border: 3px solid #000;
+      font-weight: bold;
+      line-height: 50px;
+      font-size: 18px;
+      margin: 5px 0;
+      animation: bounce 0.5s ease;
+    }
+    @keyframes bounce {
+      0% { transform: translateY(-100px); opacity: 0; }
+      50% { transform: translateY(10px); opacity: 1; }
+      100% { transform: translateY(0); }
+    }
+    .bingo-card-container {
+      text-align: center;
+    }
+    .bingo-header {
+      display: flex;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: bold;
+      color: white;
+      background: #d62828;
+    }
+    .bingo-header div {
+      width: 60px;
+      height: 40px;
+      line-height: 40px;
+    }
+    table {
+      border-collapse: collapse;
+      margin: 0 auto;
+    }
+    td {
+      width: 60px;
+      height: 60px;
+      border: 2px solid #000;
+      text-align: center;
+      vertical-align: middle;
+      font-size: 22px;
+      background-color: #fff;
+      cursor: pointer;
+    }
+    td.marked {
+      background-color: #ffcc00;
+      color: #000;
+      font-weight: bold;
+    }
+    .free-cell {
+      background-color: #ffd700;
+      font-weight: bold;
+    }
+    #controls {
+      margin-top: 20px;
+    }
+    button {
+      padding: 10px 20px;
+      font-size: 18px;
+      cursor: pointer;
+      margin: 5px;
+    }
+    #balls-left {
+      margin-top: 20px;
+      font-size: 20px;
+      font-weight: bold;
+    }
+    #history-table {
+      margin-top: 20px;
+      overflow-y: auto;
+      max-height: 300px;
+    }
+    #history-table table {
+      border-collapse: collapse;
+    }
+    #history-table th, #history-table td {
+      width: 40px;
+      height: 40px;
+      text-align: center;
+      border: 1px solid #aaa;
+      font-weight: bold;
+    }
+    #win-status {
+      margin-top: 20px;
+      font-size: 24px;
+      font-weight: bold;
+      color: green;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎉 Classic Family Bingo Game 🎉</h1>
+  <div class="game-container">
+    <div class="left-panel">
+      <div class="tube" id="tube"></div>
+      <div id="balls-left">75 Balls Left</div>
+      <div id="history-table"></div>
+    </div>
+    <div class="bingo-card-container">
+      <div class="bingo-header">
+        <div>B</div><div>I</div><div>N</div><div>G</div><div>O</div>
+      </div>
+      <div id="bingoCard"></div>
+      <div id="controls">
+        <button onclick="drawBall()">Draw Ball</button>
+        <button onclick="resetGame()">New Game</button>
+      </div>
+      <div id="win-status"></div>
+    </div>
+  </div>
+
+  <script>
+    const bingoCard = document.getElementById("bingoCard");
+    const tube = document.getElementById("tube");
+    const ballsLeftText = document.getElementById("balls-left");
+    const historyTable = document.getElementById("history-table");
+    const winStatus = document.getElementById("win-status");
+
+    let allNumbers;
+    let history;
+    let cardData;
+
+    const generateBingoCard = () => {
+      const card = [];
+      for (let i = 0; i < 5; i++) {
+        const col = [];
+        while (col.length < 5) {
+          const num = Math.floor(Math.random() * 15) + 1 + i * 15;
+          if (!col.includes(num)) col.push(num);
+        }
+        card.push(col);
+      }
+      return card;
+    };
+
+    const renderCard = (card) => {
+      let html = '<table>';
+      for (let row = 0; row < 5; row++) {
+        html += '<tr>';
+        for (let col = 0; col < 5; col++) {
+          if (row === 2 && col === 2) {
+            html += '<td class="free-cell marked">★</td>';
+          } else {
+            html += `<td onclick="markCell(this)">${card[col][row]}</td>`;
+          }
+        }
+        html += '</tr>';
+      }
+      html += '</table>';
+      bingoCard.innerHTML = html;
+    };
+
+    const markCell = (cell) => {
+      cell.classList.toggle("marked");
+      checkWin();
+    };
+
+    const drawBall = () => {
+      if (allNumbers.length === 0) return;
+      const index = Math.floor(Math.random() * allNumbers.length);
+      const number = allNumbers.splice(index, 1)[0];
+      const letter = ["B", "I", "N", "G", "O"][Math.floor((number - 1) / 15)];
+      const ball = `${letter}${number}`;
+      history.push(ball);
+      updateTube(ball);
+      updateHistory();
+      ballsLeftText.textContent = `${allNumbers.length} Balls Left`;
+    };
+
+    const updateTube = (ball) => {
+      const ballElem = document.createElement("div");
+      ballElem.className = "ball";
+      ballElem.textContent = ball;
+      tube.insertBefore(ballElem, tube.firstChild);
+      if (tube.children.length > 3) tube.removeChild(tube.lastChild);
+    };
+
+    const updateHistory = () => {
+      const columns = { B: [], I: [], N: [], G: [], O: [] };
+      history.forEach(ball => {
+        const letter = ball[0];
+        columns[letter].push(ball.slice(1));
+      });
+      let html = '<table><tr>';
+      for (let l of ["B","I","N","G","O"]) html += `<th>${l}</th>`;
+      html += '</tr>';
+      const maxRows = Math.max(...Object.values(columns).map(c => c.length));
+      for (let i = 0; i < maxRows; i++) {
+        html += '<tr>';
+        for (let l of ["B","I","N","G","O"]) {
+          html += `<td>${columns[l][i] || ''}</td>`;
+        }
+        html += '</tr>';
+      }
+      html += '</table>';
+      historyTable.innerHTML = html;
+    };
+
+    const checkWin = () => {
+      const table = document.querySelector("#bingoCard table");
+      const rows = table.rows;
+      const win = (cells) => cells.every(cell => cell.classList.contains("marked"));
+
+      for (let i = 0; i < 5; i++) {
+        const row = [...rows[i].cells];
+        if (i === 2) row.splice(2, 1);
+        if (win(row)) return winStatus.textContent = "BINGO! You got a row!";
+      }
+
+      for (let j = 0; j < 5; j++) {
+        let col = [];
+        for (let i = 0; i < 5; i++) {
+          if (!(i === 2 && j === 2)) col.push(rows[i].cells[j]);
+        }
+        if (win(col)) return winStatus.textContent = "BINGO! You got a column!";
+      }
+
+      const diag1 = [], diag2 = [];
+      for (let i = 0; i < 5; i++) {
+        if (i !== 2) {
+          diag1.push(rows[i].cells[i]);
+          diag2.push(rows[i].cells[4 - i]);
+        }
+      }
+      if (win(diag1) || win(diag2)) return winStatus.textContent = "BINGO! You got a diagonal!";
+
+      winStatus.textContent = "";
+    };
+
+    const resetGame = () => {
+      allNumbers = Array.from({ length: 75 }, (_, i) => i + 1);
+      history = [];
+      tube.innerHTML = "";
+      ballsLeftText.textContent = "75 Balls Left";
+      historyTable.innerHTML = "";
+      winStatus.textContent = "";
+      cardData = generateBingoCard();
+      renderCard(cardData);
+    };
+
+    resetGame();
+  </script>
+</body>
+</html>
